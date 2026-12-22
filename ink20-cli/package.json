@@ -1,0 +1,16 @@
+{
+  "name": "ink20-cli",
+  "version": "1.0.0",
+  "description": "Official INK-20 Proof-of-Compression ($INKS) Multi-Core CPU CLI Miner for Ink L2 (Chain ID 57073)",
+  "type": "module",
+  "scripts": {
+    "wallet:new": "node ./src/cli.mjs wallet:new",
+    "balance": "node ./src/cli.mjs balance",
+    "mine": "node ./src/cli.mjs mine",
+    "mine:loop": "node ./src/cli.mjs mine:loop",
+    "bench": "node ./src/cli.mjs bench"
+  },
+  "dependencies": {
+    "viem": "^2.21.58"
+  }
+}

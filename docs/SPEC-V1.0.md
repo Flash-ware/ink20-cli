@@ -1,0 +1,76 @@
+# INK-20 V1.0 Formal Protocol Specification & Cryptographic Audit Matrix
+
+**Protocol Identifier:** `ink-20:v1.0`  
+**Target Rollup:** Ink Mainnet (`chainId = 57073`)  
+**Proof-of-Work Engine:** `BSF-1` (*Bytecode State Folding v1*)  
+**Genesis Inscription:** `$INKS` (`Max Supply = 21,000,000`)
+
+---
+
+## 1. Abstract & Motivation
+
+OP-Stack rollups settle batched L2 execution traces into Ethereum L1 EIP-4844 blobs using general-purpose sliding-window compressors (`Zstd` / `Brotli`). Because short EVM transaction payloads contain sparse ABI zero-padding, repeated 4-byte function selectors, and recurring opcode motifs, raw L2 batches exhibit structural redundancy that motivates open, domain-specific dictionary benchmarks (`op-dict-corpus`).
+
+**INK-20** is an independent, permissionless, zero-contract-storage **Proof-of-Compression** inscription standard on Ink L2 (`chainId = 57073`). Miners execute **Bytecode State Folding (`BSF-1`)**: expanding a deterministic `16 KB` block reference frame from a live Ink block hash and folding a `32 KB` Argon2d-DAG dictionary scratchpad through `512` data-dependent ARX mutations before evaluating a `BLAKE2s-256` commitment gate.
+
+### Scope & Verifiability (Code-Aligned Guarantees)
+- **Deterministic Corpus Reproducibility:** Every accepted `$INKS` mint inscribes an immutable 4-nonce tuple (`cnonce`) anchored to a specific Ink L2 block. Any independent verifier can reconstruct the exact `32 KB` folded dictionary state directly from L2 calldata without trusted intermediaries.
+- **No Unverified Claims:** INK-20 is an open-source protocol experiment and makes no claims of official affiliation with Kraken, the Ink sequencer team, or Optimism. All tokenomics, non-custodial orderbook splits (`95% / 3% / 2%`), and PoW verification rules are strictly deterministic and verifiable against the open-source codebase.
+
+---
+
+## 2. Red-Team Cryptographic Audit Matrix
+
+| Audit ID | Threat Class | Naive PoW Vulnerability | `INK-20 V1.0 (BSF-1)` Resolution |
+| :--- | :--- | :--- | :--- |
+| **INK-01** | **Backward Path Traversal** | Linear/reversible transforms permit $O(2^d)$ backward cone evaluation from output detectors | Non-linear `ChaCha4` ARX rounds + data-dependent memory addressing `idx = A[0] mod 512` + `BLAKE2s-256` finalization prevent reverse traversal |
+| **INK-02** | **Time-Memory Tradeoff (TMTO Checkpointing)** | Straight-line scratchpad chains allow storing every $k$-th block ($1/k$ memory footprint) | Step 1 enforces an **Argon2d DAG back-reference** `Dict[Dict[i-1][0] mod i]`, inducing exponential $O(2^d)$ recomputation penalty if memory is truncated below `48 KB` |
+| **INK-03** | **Early-Abort Pruning & Hill-Climbing** | Accumulating partial compression metrics leaks early pass/fail signal | Pass condition `uint32_be(Digest[0..3]) <= Target` is evaluated strictly after all `512` fill blocks + `512` folding mutations complete (0 bits of early signal) |
+| **INK-04** | **Combinatorial Sub-Proof Reuse $\binom{k}{4}$** | Re-combining $k$ valid sub-nonces yields $\binom{k}{4}$ distinct 4-tuples from $O(k)$ work | `ContextSeed` cryptographically binds `minerMintSeq` (`0, 1, 2, ...`); every accepted mint increments `minerMintSeq`, invalidating all prior sub-nonces |
+| **INK-05** | **Mempool Frontrunning & Replay** | MEV searchers copy valid calldata from pending transactions | `ContextSeed` binds `chainId` (`57073`), `deployTxHash`, `deployBlockHash`, `anchorBlockHash`, and `tx.from` (`minerAddress`) |
+| **INK-06** | **Lexical JSON Ambiguity** | Whitespace, duplicate keys, or `\uXXXX` escapes cause indexer divergence | Strict byte-level envelope: printable non-whitespace ASCII `[0x21..0x7E]`, backslash `0x5C` forbidden, fixed key order |
+
+---
+
+## 3. Canonical Calldata Envelope
+
+All top-level transactions (`receipt.status == 1`) carrying `tx.input` of length $7 \le B \le 220$ starting with `0x646174613a2c` (`data:,`) are evaluated:
+
+- **Deploy (`to == from`, `value == 0`):**
+  ```text
+  data:,{"p":"ink-20","op":"deploy","tick":"INKS","max":"21000000","delay":15,"drift":180}
+  ```
+- **Mint (`to == from`, `value == 0`):**
+  ```text
+  data:,{"p":"ink-20","op":"mint","tick":"INKS","amt":"2000","anchor":14500120,"cnonce":"<32_LOWERCASE_HEX>"}
+  ```
+- **Transfer (`to == recipient`, `value == 0`):**
+  ```text
+  data:,{"p":"ink-20","op":"transfer","tick":"INKS","amt":"5000"}
+  ```
+- **Corpus Vault Staking (`to == Ink20MarketVault`, `value == 0`, post-100% Mint-Out):**
+  ```text
+  data:,{"p":"ink-20","op":"stake","tick":"INKS","amt":"10000"}
+  data:,{"p":"ink-20","op":"unstake","tick":"INKS","amt":"10000"}
+  data:,{"p":"ink-20","op":"ragequit","tick":"INKS","amt":"10000"}
+  ```
+
+---
+
+## 4. `$INKS` 4-Epoch Emission & Difficulty Schedule
+
+| Epoch | Supply Interval | Epoch Allocation | Per-Mint Lot (`lim`) | Sub-Proof Difficulty | Target Threshold |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Epoch I** | `0 – 4,200,000` (`0–20%`) | `4,200,000` | `2,000 $INKS` | `115,000` | `37,347` |
+| **Epoch II** | `4,200,000 – 10,500,000` (`20–50%`) | `6,300,000` | `1,500 $INKS` | `575,000` | `7,469` |
+| **Epoch III** | `10,500,000 – 16,800,000` (`50–80%`) | `6,300,000` | `1,000 $INKS` | `1,600,000` | `2,684` |
+| **Epoch IV** | `16,800,000 – 21,000,000` (`80–100%`) | `4,200,000` | `750 $INKS` | `2,650,000` | `1,620` |
+
+---
+
+## 5. Non-Custodial Orderbook & Staker ETH Yield Flywheel
+
+Secondary market trading (`Ink20MarketVault.sol`) and Corpus Node Staking activate atomically once `minted == 21,000,000`:
+- **Two-Sided Liquidity:** Fixed-price sell listings (`list` / `unlist` / `buy`) and escrowed ETH collection bids (`placeBid` / `cancelBid` / `fillBid` 1-click Instant Sell).
+- **Fee Settlement (`5.00%`):** `95.00%` ETH to seller, `3.00%` protocol treasury fee, and `2.00%` retained on-chain in `totalYieldPoolWei` for active `$INKS` stakers.
+- **Unbonding Rules:** Standard exit enters a **12-hour unbonding cooldown** (`0%` penalty); emergency Instant Unstake (`ragequit`) returns `85%` immediately and permanently **burns `15%`** of the unstaked `$INKS`.
