@@ -15,7 +15,7 @@ OP-Stack rollups settle batched L2 execution traces into Ethereum L1 EIP-4844 bl
 
 ### Scope & Verifiability (Code-Aligned Guarantees)
 - **Deterministic Corpus Reproducibility:** Every accepted `$INKS` mint inscribes an immutable 4-nonce tuple (`cnonce`) anchored to a specific Ink L2 block. Any independent verifier can reconstruct the exact `32 KB` folded dictionary state directly from L2 calldata without trusted intermediaries.
-- **No Unverified Claims:** INK-20 is an open-source protocol experiment and makes no claims of official affiliation with Kraken, the Ink sequencer team, or Optimism. All tokenomics, non-custodial orderbook splits (`95% / 3% / 2%`), and PoW verification rules are strictly deterministic and verifiable against the open-source codebase.
+- **No Unverified Claims:** INK-20 is an open-source protocol experiment and makes no claims of official affiliation with Kraken, the Ink sequencer team, or Optimism. All tokenomics, orderbook splits (`95% / 3% / 2%`), and PoW verification rules are strictly deterministic and verifiable against the open-source codebase.
 
 ---
 
@@ -68,9 +68,11 @@ All top-level transactions (`receipt.status == 1`) carrying `tx.input` of length
 
 ---
 
-## 5. Non-Custodial Orderbook & Staker ETH Yield Flywheel
+## 5. Orderbook & Staker ETH Yield Flywheel
 
-Secondary market trading (`Ink20MarketVault.sol`) and Corpus Node Staking activate atomically once `minted == 21,000,000`:
+The market and Corpus Node Staking become available after `minted == 21,000,000` and the owner confirms the one-way `unlockMarket()` transaction:
 - **Two-Sided Liquidity:** Fixed-price sell listings (`list` / `unlist` / `buy`) and escrowed ETH collection bids (`placeBid` / `cancelBid` / `fillBid` 1-click Instant Sell).
 - **Fee Settlement (`5.00%`):** `95.00%` ETH to seller, `3.00%` protocol treasury fee, and `2.00%` retained on-chain in `totalYieldPoolWei` for active `$INKS` stakers.
+- **Owner Withdrawal Powers:** `withdrawYieldPool(to, amountWei)` can withdraw any portion of the available 2% pool, including accrued staker rewards (`0` withdraws the entire available pool). `withdrawUnallocatedYield` uses a signed indexer accounting snapshot and reserves outstanding staker liabilities and subsequent fees. Both affect only the yield pool.
+- **Emergency Full Withdrawal:** The owner can call `emergencyWithdrawAll(to)` to transfer the contract's entire ETH balance, including open bids, unpaid escrow and staker rewards. The market pauses and ETH payouts are suspended while there is an emergency funding deficit. `restoreEmergencyFunds()` restores the accounted liabilities, then the owner can call `unpause()` to resume trading. Users depend on the owner to restore funds following an emergency withdrawal.
 - **Unbonding Rules:** Standard exit enters a **12-hour unbonding cooldown** (`0%` penalty); emergency Instant Unstake (`ragequit`) returns `85%` immediately and permanently **burns `15%`** of the unstaked `$INKS`.
