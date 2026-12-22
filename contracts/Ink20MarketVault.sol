@@ -58,6 +58,7 @@ contract Ink20MarketVault {
     address public owner;
     address public pendingOwner;
     bool public paused;
+    bool public miningActive;
     bool public marketUnlocked;
 
     bytes32 private constant HASH_UNLIST_PREFIX =
@@ -124,6 +125,7 @@ contract Ink20MarketVault {
 
     uint256 private _locked = 1;
 
+    event MiningStatusChanged(bool active, uint256 indexed blockNumber, address indexed by);
     event MarketUnlocked(address indexed by);
 
     event OrderListed(bytes16 indexed id, address indexed seller, uint256 priceWei, string ticker, uint256 amount);
@@ -261,6 +263,13 @@ contract Ink20MarketVault {
                     address(this)
                 )
             );
+    }
+
+    /// @notice Owner switch to start or pause Epoch PoW mining deterministically on-chain.
+    ///         Indexed via `MiningStatusChanged` logs so re-indexing replays identical state.
+    function setMiningActive(bool active) external onlyOwner {
+        miningActive = active;
+        emit MiningStatusChanged(active, block.number, msg.sender);
     }
 
     /// @notice One-way unlock once 100% Mint-Out is reached. Cannot be re-locked.
