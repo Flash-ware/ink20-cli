@@ -358,9 +358,16 @@ async function mineSingleLot(roundNum) {
       ? Number(process.env.INK20_THREADS)
       : os.cpus().length;
 
-  const ctxRes = await fetch(`${serverUrl}/api/mine-context/${account.address}?tick=INKS`);
-  if (!ctxRes.ok) throw new Error(`Server error: ${await ctxRes.text()}`);
-  const ctx = await ctxRes.json();
+  const getContext = async () => {
+    const response = await fetch(`${serverUrl}/api/mine-context/${account.address}?tick=INKS`);
+    if (!response.ok) throw new Error(`Server error: ${response.status}`);
+    return response.json();
+  };
+  let ctx = await getContext();
+  while (ctx.anchorReady === false && ctx.miningActive && !ctx.exhausted) {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    ctx = await getContext();
+  }
 
   if (!ctx.mintOpen || ctx.exhausted) {
     console.log(ctx.exhausted ? "[DONE] $INKS is 100% Minted Out!" : "[WAIT] Mint is not open yet.");
@@ -376,6 +383,7 @@ async function mineSingleLot(roundNum) {
   const startOffset = crypto.randomBytes(4).readUInt32LE(0);
   const thisFile = fileURLToPath(import.meta.url);
 
+  let proofMaxScore = 0;
   const cnonce = await new Promise((resolve) => {
     const hits = [];
     const rates = new Map();
@@ -409,6 +417,7 @@ async function mineSingleLot(roundNum) {
         } else if (msg.type === "HIT") {
           if (!hits.includes(msg.subNonce) && hits.length < 4) {
             hits.push(msg.subNonce);
+            proofMaxScore = Math.max(proofMaxScore, msg.score);
             console.log(
               `\n  [LOCK ${hits.length}/4] sub=0x${msg.subNonce.toString(16).padStart(8, "0")} | score=${msg.score}`
             );
@@ -424,6 +433,13 @@ async function mineSingleLot(roundNum) {
     }
   });
 
+  const latest = await getContext();
+  if (!latest.mintOpen || latest.epoch !== ctx.epoch || latest.minerMintSeq !== ctx.minerMintSeq ||
+      proofMaxScore > latest.targetThreshold || ctx.anchorBlockNumber < Number(latest.earliestAnchorBlock || 0) ||
+      latest.anchorBlockNumber - ctx.anchorBlockNumber >= Number(latest.anchorDrift || 180)) {
+    console.log("[RETRY] Mining context changed. Refreshing proof before broadcast.");
+    return true;
+  }
   const ascii = `data:,{"p":"ink-20","op":"mint","tick":"INKS","amt":"${ctx.lotLimit}","anchor":${ctx.anchorBlockNumber},"cnonce":"${cnonce}"}`;
   const hexData = `0x${Buffer.from(ascii, "ascii").toString("hex")}`;
 
@@ -464,14 +480,22 @@ async function mineSingleLot(roundNum) {
   });
   console.log(`[BROADCAST] tx=${txHash} — waiting for Ink L2 confirmation...`);
   const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
-  console.log(`[CONFIRMED] Block #${receipt.blockNumber} | +${ctx.lotLimit} $INKS!`);
-  // Wait for indexer to catch up to receipt block so next loop reads updated minerMintSeq
+  console.log(`[RECEIPT] Block #${receipt.blockNumber} | ${receipt.status}`);
+  // EVM success alone is not a credited INKS mint.
   for (let w = 0; w < 20; w++) {
-    const check = await (await fetch(`${serverUrl}/api/overview`)).json();
-    if ((check?.tip?.number ?? 0) >= Number(receipt.blockNumber)) break;
+    const check = await getContext();
+    if (check.anchorBlockNumber >= Number(receipt.blockNumber)) {
+      if (check.minerMintSeq > ctx.minerMintSeq && receipt.status === "success") {
+        console.log(`[APPLIED] +${BigInt(check.availableBalance) - BigInt(ctx.availableBalance)} INKS`);
+      } else {
+        console.log("[REJECTED] Indexer did not credit the mint.");
+      }
+      return true;
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
-  return true;
+  console.log("[WAIT] Indexer has not caught up; restart after settlement.");
+  return false;
 }
 
 async function main() {

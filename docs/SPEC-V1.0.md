@@ -66,6 +66,16 @@ All top-level transactions (`receipt.status == 1`) carrying `tx.input` of length
 | **Epoch III** | `10,500,000 – 16,800,000` (`50–80%`) | `6,300,000` | `1,000 $INKS` | `1,600,000` | `2,684` |
 | **Epoch IV** | `16,800,000 – 21,000,000` (`80–100%`) | `4,200,000` | `750 $INKS` | `2,650,000` | `1,620` |
 
+### Mining rule activation at Ink block 64,534,193
+
+The table above specifies the original epoch baseline. For accepted mint validation from block 64,534,193 onward:
+
+- A wallet can receive one mint in each block. Further mint inscriptions from that wallet in the same block are rejected, and its mint sequence advances only on a credited mint.
+- The anchor block number must be strictly greater than the block number of that wallet's previous accepted mint. The existing anchor drift and genesis delay still apply. The previous mint block is derived from canonical credited settlement history.
+- The difficulty multiplier starts at 20. Divide the post-activation block history into sequential, non-overlapping 12-block windows starting at block 64,534,193. At the end of each window, count all credited INKS mint inscriptions in that window. If the count is greater than 12, the next multiplier is the ceiling of the previous multiplier times `min(4, count / 12)`, capped at 256. If the count is less than 6, the next multiplier is the floor of the previous multiplier times 0.75, with a minimum of 20. Otherwise it remains constant.
+- At inclusion, use the active epoch's original sub-proof difficulty multiplied by the applicable difficulty multiplier; the target threshold is `floor(2^32 / effectiveDifficulty)`, with a minimum of 1. The four mint lot limits remain as shown in the table.
+- Blocks before the activation height are validated under their historical rules when the chain is reindexed. Clients obtain the current threshold and earliest eligible anchor from `/api/mine-context/<address>?tick=INKS`.
+
 ---
 
 ## 5. Orderbook & Staker ETH Yield Flywheel

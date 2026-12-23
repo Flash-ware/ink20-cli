@@ -6,7 +6,8 @@
 - **X / Twitter:** [@ink20protocol](https://x.com/ink20protocol)
 - **Genesis Ticker:** `$INKS` (`21,000,000` fixed cap · `0 ETH` mint fee)
 - **Algorithm:** `BSF-1` (*Bytecode State Folding* — `32 KB` Argon2d-DAG + `16 KB` Ink block frame + `512` ChaCha4 mutations + `BLAKE2s-256`)
-- **4 Halving Epochs:** `2,000 → 1,500 → 1,000 → 750 $INKS` per sealed 4-lock mint (`1× → 23×` difficulty)
+- **4 Halving Epochs:** `2,000 → 1,500 → 1,000 → 750 $INKS` per sealed 4-lock mint. From block 64,534,193, difficulty starts at 20× the original epoch baseline and adapts to recent accepted mint activity.
+- **Mining rate:** One credited mint per wallet per block, with the next proof anchored to a block strictly after that wallet's previous accepted mint.
 - **Market & ETH Vault:** The owner unlocks trading after 100% mint-out. `2%` of market volume funds staker yield. The owner can withdraw the yield pool or the entire vault balance (including user escrow) in an emergency. See the contract and specification for recovery conditions.
 
 ## Ink Mainnet Deployment
