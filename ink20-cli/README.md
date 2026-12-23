@@ -12,7 +12,7 @@ Official **INK-20 V1.0** Proof-of-Compression (`BSF-1` Bytecode State Folding) m
 | **Memory Profile** | `48 KB L1/L2 Cache` | `32 KB` Argon2d-DAG Dictionary + `16 KB` Block Bytecode Frame |
 | **Composite Proof** | `4 sub-proofs` | 32-hex strictly ascending `uint32` 4-tuple (`n0 < n1 < n2 < n3`) |
 | **Mint Rate** | 1 accepted mint per wallet per block | Applies from Ink block 64,534,193; prior block history is preserved |
-| **Adaptive Difficulty** | 20× original baseline, up to 256× | Recomputed from completed 12-block windows. The next mint must use an anchor block after the wallet's previous accepted mint. |
+| **Adaptive Difficulty** | 4× original baseline, up to 256× | Minimum changed from 20× to 4× at block 64,537,241. Recomputed from completed 12-block windows. The next mint must use an anchor block after the wallet's previous accepted mint. |
 | **Market & Vault** | `Unlocks at 100% Mint-Out` | Orderbook, Instant-Sell Bids & 2% ETH Staker Yield Pool with owner withdrawal and emergency recovery powers |
 
 ## Quick Start (2 Minutes)

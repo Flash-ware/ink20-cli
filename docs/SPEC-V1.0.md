@@ -76,6 +76,10 @@ The table above specifies the original epoch baseline. For accepted mint validat
 - At inclusion, use the active epoch's original sub-proof difficulty multiplied by the applicable difficulty multiplier; the target threshold is `floor(2^32 / effectiveDifficulty)`, with a minimum of 1. The four mint lot limits remain as shown in the table.
 - Blocks before the activation height are validated under their historical rules when the chain is reindexed. Clients obtain the current threshold and earliest eligible anchor from `/api/mine-context/<address>?tick=INKS`.
 
+### Difficulty adjustment at Ink block 64,537,241
+
+At this block, the adaptive difficulty multiplier resets to 4, and subsequent complete 12-block windows are measured from this new activation height. The minimum multiplier for these later windows is 4; the same increasing/decreasing retarget formula and the 256 maximum remain in effect. Historical difficulty windows before this height retain the earlier minimum of 20.
+
 ---
 
 ## 5. Orderbook & Staker ETH Yield Flywheel
